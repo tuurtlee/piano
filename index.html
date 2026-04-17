@@ -1,0 +1,829 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ピアノ譜読み練習 - 究極版 (座標完全修正)</title>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Noto+Music&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --bg-color: #f0f2f5;
+        --card-bg: #ffffff;
+        --text-color: #333;
+        --primary-color: #007aff;
+        --correct-color: #34c759;
+        --slow-color: #ff9500;
+        --wrong-color: #ff3b30;
+      }
+
+      body {
+        font-family:
+          -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+        background-color: var(--bg-color);
+        color: var(--text-color);
+        margin: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        padding: 2rem 1rem;
+        min-height: 100vh;
+        box-sizing: border-box;
+      }
+
+      .container {
+        background: var(--card-bg);
+        padding: 2rem;
+        border-radius: 16px;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.05);
+        width: 100%;
+        max-width: 700px;
+      }
+
+      .screen {
+        display: none;
+      }
+      .screen.active {
+        display: block;
+        animation: fadeIn 0.3s ease;
+      }
+
+      @keyframes fadeIn {
+        from {
+          opacity: 0;
+          transform: translateY(10px);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+
+      h2 {
+        text-align: center;
+        margin-top: 0;
+      }
+
+      .settings-group {
+        margin-bottom: 1.5rem;
+        padding: 1.5rem;
+        background: #f8f9fa;
+        border-radius: 12px;
+      }
+
+      .setting-row {
+        display: flex;
+        justify-content: center;
+        flex-wrap: wrap;
+        gap: 15px;
+        margin-bottom: 15px;
+        align-items: center;
+      }
+
+      select {
+        padding: 8px 12px;
+        border-radius: 8px;
+        border: 1px solid #ccc;
+        font-size: 1rem;
+      }
+
+      .preview-container {
+        text-align: center;
+        margin: 1.5rem 0;
+      }
+
+      .preview-label {
+        font-size: 0.9rem;
+        color: #666;
+        margin-bottom: 5px;
+      }
+
+      button {
+        background-color: var(--primary-color);
+        color: white;
+        border: none;
+        padding: 12px 24px;
+        font-size: 1.1rem;
+        border-radius: 8px;
+        cursor: pointer;
+        width: 100%;
+        transition: opacity 0.2s;
+        font-weight: bold;
+      }
+      button:active {
+        opacity: 0.8;
+      }
+      .btn-secondary {
+        background-color: #8e8e93;
+        margin-top: 15px;
+      }
+
+      .header-info {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 1rem;
+        font-weight: bold;
+        font-size: 1.2rem;
+      }
+
+      .staff-container {
+        background: white;
+        border: 1px solid #ddd;
+        border-radius: 12px;
+        margin-bottom: 1rem;
+        padding: 15px 0;
+        text-align: center;
+      }
+
+      canvas {
+        display: block;
+        margin: 0 auto;
+        max-width: 100%;
+      }
+
+      #feedback {
+        height: 1.5rem;
+        text-align: center;
+        margin-bottom: 1rem;
+        font-weight: bold;
+        font-size: 1.2rem;
+      }
+
+      .keyboard-wrapper {
+        overflow-x: auto;
+        padding-bottom: 10px;
+        -webkit-overflow-scrolling: touch;
+      }
+
+      .keyboard {
+        display: flex;
+        justify-content: center;
+        position: relative;
+        height: 160px;
+        user-select: none;
+        min-width: max-content;
+        margin: 0 auto;
+        -webkit-touch-callout: none;
+      }
+
+      .key {
+        border: 1px solid #333;
+        cursor: pointer;
+        transition: background-color 0.1s;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+
+      .white-key {
+        width: 45px;
+        height: 160px;
+        background-color: white;
+        z-index: 1;
+        display: flex;
+        align-items: flex-end;
+        justify-content: center;
+        padding-bottom: 12px;
+        box-sizing: border-box;
+        border-radius: 0 0 4px 4px;
+      }
+
+      .black-key {
+        width: 28px;
+        height: 95px;
+        background-color: #222;
+        margin-left: -14px;
+        margin-right: -14px;
+        z-index: 2;
+        border-radius: 0 0 3px 3px;
+      }
+
+      .key:active {
+        background-color: #e5e5e5;
+      }
+      .black-key:active {
+        background-color: #555;
+      }
+
+      .white-key.correct-pressed {
+        background-color: #a5d6a7;
+        border-color: #2e7d32;
+      }
+      .black-key.correct-pressed {
+        background-color: #4caf50;
+      }
+
+      .key-label {
+        pointer-events: none;
+        font-size: 0.75rem;
+        color: #555;
+        font-weight: 500;
+      }
+      .hide-labels .key-label {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <div id="settings-screen" class="screen active">
+        <h2>練習設定</h2>
+
+        <div class="settings-group">
+          <div class="setting-row">
+            <label
+              ><input type="radio" name="clef" value="treble" checked />
+              ト音記号 𝄞</label
+            >
+            <label
+              ><input type="radio" name="clef" value="bass" /> ヘ音記号 𝄢</label
+            >
+          </div>
+
+          <div class="setting-row">
+            <label
+              >調 (Key):
+              <select id="keySignature">
+                <option value="C">C Major (調号なし)</option>
+                <optgroup label="シャープ系 (♯)">
+                  <option value="G">G Major (♯ 1つ)</option>
+                  <option value="D">D Major (♯ 2つ)</option>
+                  <option value="A">A Major (♯ 3つ)</option>
+                  <option value="E">E Major (♯ 4つ)</option>
+                  <option value="B">B Major (♯ 5つ)</option>
+                </optgroup>
+                <optgroup label="フラット系 (♭)">
+                  <option value="F">F Major (♭ 1つ)</option>
+                  <option value="Bb">B♭ Major (♭ 2つ)</option>
+                  <option value="Eb">E♭ Major (♭ 3つ)</option>
+                  <option value="Ab">A♭ Major (♭ 4つ)</option>
+                  <option value="Db">D♭ Major (♭ 5つ)</option>
+                </optgroup>
+              </select>
+            </label>
+          </div>
+
+          <div class="setting-row">
+            <label
+              >出題モード:
+              <select id="chordMode">
+                <option value="1">単音</option>
+                <option value="3">3和音 (トライアド)</option>
+                <option value="4" selected>4和音 (セブンス)</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="setting-row">
+            <label
+              >音域:
+              <select id="minNote"></select>
+              〜
+              <select id="maxNote"></select
+            ></label>
+          </div>
+
+          <div class="setting-row">
+            <label
+              ><input type="checkbox" id="showLabels" />
+              鍵盤の音名を表示する</label
+            >
+          </div>
+        </div>
+
+        <div class="preview-container">
+          <div class="preview-label">出題範囲のプレビュー</div>
+          <div class="staff-container">
+            <canvas id="previewCanvas" width="450" height="180"></canvas>
+          </div>
+        </div>
+
+        <button onclick="startGame()">練習をスタート</button>
+      </div>
+
+      <div id="game-screen" class="screen">
+        <div class="header-info">
+          <div>スコア: <span id="score">0</span></div>
+          <div>コンボ: <span id="combo">0</span></div>
+        </div>
+
+        <div id="feedback"></div>
+
+        <div class="staff-container">
+          <canvas id="gameCanvas" width="450" height="220"></canvas>
+        </div>
+
+        <div class="keyboard-wrapper">
+          <div class="keyboard hide-labels" id="piano"></div>
+        </div>
+
+        <button class="btn-secondary" onclick="showSettings()">
+          設定に戻る
+        </button>
+      </div>
+    </div>
+
+    <script>
+      const whiteNotes = [
+        { id: "C2", l: "ド" },
+        { id: "D2", l: "レ" },
+        { id: "E2", l: "ミ" },
+        { id: "F2", l: "ファ" },
+        { id: "G2", l: "ソ" },
+        { id: "A2", l: "ラ" },
+        { id: "B2", l: "シ" },
+        { id: "C3", l: "ド" },
+        { id: "D3", l: "レ" },
+        { id: "E3", l: "ミ" },
+        { id: "F3", l: "ファ" },
+        { id: "G3", l: "ソ" },
+        { id: "A3", l: "ラ" },
+        { id: "B3", l: "シ" },
+        { id: "C4", l: "ド" },
+        { id: "D4", l: "レ" },
+        { id: "E4", l: "ミ" },
+        { id: "F4", l: "ファ" },
+        { id: "G4", l: "ソ" },
+        { id: "A4", l: "ラ" },
+        { id: "B4", l: "シ" },
+        { id: "C5", l: "ド" },
+        { id: "D5", l: "レ" },
+        { id: "E5", l: "ミ" },
+        { id: "F5", l: "ファ" },
+        { id: "G5", l: "ソ" },
+        { id: "A5", l: "ラ" },
+        { id: "B5", l: "シ" },
+        { id: "C6", l: "ド" },
+      ];
+      const hasBlackKey = ["C", "D", "F", "G", "A"];
+
+      const keySigs = {
+        C: { type: "none", count: 0, labels: [] },
+        G: { type: "sharp", count: 1, labels: ["F"] },
+        D: { type: "sharp", count: 2, labels: ["F", "C"] },
+        A: { type: "sharp", count: 3, labels: ["F", "C", "G"] },
+        E: { type: "sharp", count: 4, labels: ["F", "C", "G", "D"] },
+        B: { type: "sharp", count: 5, labels: ["F", "C", "G", "D", "A"] },
+        F: { type: "flat", count: 1, labels: ["B"] },
+        Bb: { type: "flat", count: 2, labels: ["B", "E"] },
+        Eb: { type: "flat", count: 3, labels: ["B", "E", "A"] },
+        Ab: { type: "flat", count: 4, labels: ["B", "E", "A", "D"] },
+        Db: { type: "flat", count: 5, labels: ["B", "E", "A", "D", "G"] },
+      };
+
+      const sigPos = {
+        treble: {
+          sharp: [24, 21, 25, 22, 19],
+          flat: [20, 23, 19, 22, 18],
+        },
+        bass: {
+          sharp: [10, 7, 11, 8, 5],
+          flat: [6, 9, 5, 8, 4],
+        },
+      };
+
+      let currentClef = "treble";
+      let currentKeyId = "C";
+      let currentMinIdx = 14;
+      let currentMaxIdx = 25;
+      let chordNotesCount = 4;
+      let activeNotesRange = [];
+
+      let currentTargetIndices = [];
+      let currentlyPressedIds = new Set();
+
+      let noteStartTime = 0;
+      let errorCounts = {};
+
+      let score = 0;
+      let combo = 0;
+
+      const minSelect = document.getElementById("minNote");
+      const maxSelect = document.getElementById("maxNote");
+      const chordModeSelect = document.getElementById("chordMode");
+      const keySignatureSelect = document.getElementById("keySignature");
+      const clefRadios = document.getElementsByName("clef");
+      const showLabelsCheckbox = document.getElementById("showLabels");
+      const previewCanvas = document.getElementById("previewCanvas");
+      const previewCtx = previewCanvas.getContext("2d");
+      const gameCanvas = document.getElementById("gameCanvas");
+      const gameCtx = gameCanvas.getContext("2d");
+      const pianoContainer = document.getElementById("piano");
+      const feedbackEl = document.getElementById("feedback");
+
+      function init() {
+        whiteNotes.forEach((note, index) => {
+          minSelect.add(new Option(`${note.id} (${note.l})`, index));
+          maxSelect.add(new Option(`${note.id} (${note.l})`, index));
+        });
+
+        minSelect.addEventListener("change", updateSettings);
+        maxSelect.addEventListener("change", updateSettings);
+        keySignatureSelect.addEventListener("change", (e) => {
+          currentKeyId = e.target.value;
+          updateSettings();
+        });
+        chordModeSelect.addEventListener("change", (e) => {
+          chordNotesCount = parseInt(e.target.value);
+          updateSettings();
+        });
+
+        clefRadios.forEach((radio) => {
+          radio.addEventListener("change", (e) => {
+            currentClef = e.target.value;
+            if (currentClef === "treble") {
+              minSelect.value = 14;
+              maxSelect.value = 25;
+            } else {
+              minSelect.value = 0;
+              maxSelect.value = 14;
+            }
+            updateSettings();
+          });
+        });
+
+        showLabelsCheckbox.addEventListener("change", (e) => {
+          e.target.checked
+            ? pianoContainer.classList.remove("hide-labels")
+            : pianoContainer.classList.add("hide-labels");
+        });
+
+        document.fonts.ready.then(() => {
+          chordNotesCount = parseInt(chordModeSelect.value);
+          minSelect.value = currentMinIdx;
+          maxSelect.value = currentMaxIdx;
+          updateSettings();
+        });
+      }
+
+      function updateSettings() {
+        let min = parseInt(minSelect.value);
+        let max = parseInt(maxSelect.value);
+        if (min > max) {
+          [min, max] = [max, min];
+        }
+
+        const requiredSpan = (chordNotesCount - 1) * 2;
+        if (max - min < requiredSpan) {
+          max = min + requiredSpan;
+          if (max >= whiteNotes.length) {
+            max = whiteNotes.length - 1;
+            min = max - requiredSpan;
+          }
+          minSelect.value = min;
+          maxSelect.value = max;
+        }
+
+        currentMinIdx = min;
+        currentMaxIdx = max;
+        drawStaff(
+          previewCtx,
+          previewCanvas.width,
+          previewCanvas.height,
+          [[currentMinIdx], [currentMaxIdx]],
+          [-60, 60],
+        );
+      }
+
+      function startGame() {
+        document.getElementById("settings-screen").classList.remove("active");
+        document.getElementById("game-screen").classList.add("active");
+        score = 0;
+        combo = 0;
+        updateScoreUI();
+        feedbackEl.innerText = "";
+        activeNotesRange = [];
+        for (let i = currentMinIdx; i <= currentMaxIdx; i++)
+          activeNotesRange.push(i);
+        generateKeyboard(currentMinIdx, currentMaxIdx);
+        nextNote();
+      }
+
+      function showSettings() {
+        document.getElementById("game-screen").classList.remove("active");
+        document.getElementById("settings-screen").classList.add("active");
+        updateSettings();
+      }
+
+      function generateKeyboard(minIdx, maxIdx) {
+        pianoContainer.innerHTML = "";
+        const handlePress = (e, id) => {
+          e.preventDefault();
+          checkNote(id);
+        };
+
+        for (let i = minIdx; i <= maxIdx; i++) {
+          const note = whiteNotes[i];
+          const letter = note.id.charAt(0);
+          const octave = note.id.substring(1);
+
+          const wKey = document.createElement("div");
+          wKey.className = "key white-key";
+          wKey.id = `key-${note.id}`;
+          const label = document.createElement("span");
+          label.className = "key-label";
+          label.innerText = note.id;
+          wKey.appendChild(label);
+
+          wKey.addEventListener("mousedown", (e) => handlePress(e, note.id));
+          wKey.addEventListener("touchstart", (e) => handlePress(e, note.id));
+          pianoContainer.appendChild(wKey);
+
+          if (hasBlackKey.includes(letter)) {
+            const bId = letter + "#" + octave;
+            const bKey = document.createElement("div");
+            bKey.className = "key black-key";
+            bKey.id = `key-${bId}`;
+            bKey.addEventListener("mousedown", (e) => handlePress(e, bId));
+            bKey.addEventListener("touchstart", (e) => handlePress(e, bId));
+            pianoContainer.appendChild(bKey);
+          }
+        }
+      }
+
+      // --- 【完全修正】Canvasによる記号の直接描画ロジック ---
+      function drawSharp(ctx, x, y) {
+        ctx.save();
+        ctx.strokeStyle = "#333";
+        ctx.lineCap = "square";
+        // 縦線
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(x - 3, y - 12);
+        ctx.lineTo(x - 3, y + 8);
+        ctx.moveTo(x + 3, y - 8);
+        ctx.lineTo(x + 3, y + 12);
+        ctx.stroke();
+        // 斜め線
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(x - 7, y + 4);
+        ctx.lineTo(x + 7, y - 1);
+        ctx.moveTo(x - 7, y - 1);
+        ctx.lineTo(x + 7, y - 6);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function drawFlat(ctx, x, y) {
+        ctx.save();
+        ctx.strokeStyle = "#333";
+        ctx.fillStyle = "#333";
+        ctx.lineWidth = 1.5;
+        // 縦線
+        ctx.beginPath();
+        ctx.moveTo(x - 3, y - 16);
+        ctx.lineTo(x - 3, y + 5);
+        ctx.stroke();
+        // ふくらみ（ベジェ曲線）
+        ctx.beginPath();
+        ctx.moveTo(x - 3, y - 3);
+        ctx.bezierCurveTo(x + 5, y - 6, x + 7, y + 4, x - 3, y + 5);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function drawStaff(ctx, width, height, chordGroups, xOffsets = [0]) {
+        ctx.clearRect(0, 0, width, height);
+
+        const spacing = 12;
+        const step = 6;
+        let baseY, topY, clefChar, clefY;
+
+        ctx.font = '60px "Noto Music", serif';
+        ctx.textBaseline = "alphabetic";
+
+        // 【完全修正】記号のY座標（ベースライン）を正しい五線譜の線に完全に一致させました
+        if (currentClef === "treble") {
+          baseY = 120; // 第1線（E4）
+          topY = baseY - 4 * spacing;
+          clefChar = "𝄞";
+          clefY = baseY - spacing; // ト音記号の中心は第2線（G4）
+        } else {
+          baseY = 100; // 第1線（G2）
+          topY = baseY - 4 * spacing;
+          clefChar = "𝄢";
+          clefY = baseY - 3 * spacing;
+        }
+
+        // 五線譜の描画
+        ctx.strokeStyle = "#333";
+        ctx.lineWidth = 1;
+        for (let i = 0; i < 5; i++) {
+          const y = baseY - i * spacing;
+          ctx.beginPath();
+          ctx.moveTo(30, y);
+          ctx.lineTo(width - 30, y);
+          ctx.stroke();
+        }
+
+        ctx.fillStyle = "#333";
+        ctx.fillText(clefChar, 40, clefY);
+
+        // --- 調号（Key Signature）の描画 ---
+        let keyData = keySigs[currentKeyId];
+        let sigStartX = currentClef === "treble" ? 85 : 80;
+        let sigSpacing = 16; // シャープ/フラットの間隔を調整
+
+        if (keyData.count > 0) {
+          let positions = sigPos[currentClef][keyData.type];
+          for (let i = 0; i < keyData.count; i++) {
+            let idx = positions[i];
+            // 音符と全く同じ数式でY座標を計算
+            let noteY =
+              currentClef === "treble"
+                ? baseY - (idx - 16) * step
+                : baseY - (idx - 4) * step;
+
+            // フォントに頼らず、独自関数で確実に描画
+            if (keyData.type === "sharp") {
+              drawSharp(ctx, sigStartX + i * sigSpacing, noteY);
+            } else {
+              drawFlat(ctx, sigStartX + i * sigSpacing, noteY);
+            }
+          }
+          const shiftAmount = keyData.count * sigSpacing;
+          xOffsets = xOffsets.map((x) => x + shiftAmount);
+        }
+
+        // --- 音符の描画 ---
+        chordGroups.forEach((chordIndices, groupIdx) => {
+          const centerX = width / 2 + (xOffsets[groupIdx] || 0);
+          const ledgerW = 18;
+          let minNoteY = 999;
+          let maxNoteY = -999;
+
+          chordIndices.forEach((idx) => {
+            let noteY =
+              currentClef === "treble"
+                ? baseY - (idx - 16) * step
+                : baseY - (idx - 4) * step;
+            if (noteY < minNoteY) minNoteY = noteY;
+            if (noteY > maxNoteY) maxNoteY = noteY;
+
+            ctx.lineWidth = 1.5;
+            if (noteY > baseY + step - 1) {
+              for (let ly = baseY + 2 * step; ly <= noteY; ly += 2 * step) {
+                ctx.beginPath();
+                ctx.moveTo(centerX - ledgerW, ly);
+                ctx.lineTo(centerX + ledgerW, ly);
+                ctx.stroke();
+              }
+            }
+            if (noteY < topY - step - 1) {
+              for (let ly = topY - 2 * step; ly >= noteY; ly -= 2 * step) {
+                ctx.beginPath();
+                ctx.moveTo(centerX - ledgerW, ly);
+                ctx.lineTo(centerX + ledgerW, ly);
+                ctx.stroke();
+              }
+            }
+
+            ctx.beginPath();
+            ctx.ellipse(centerX, noteY, 8, 6, Math.PI / -6, 0, Math.PI * 2);
+            ctx.fill();
+          });
+
+          const avgIndex =
+            chordIndices.reduce((a, b) => a + b, 0) / chordIndices.length;
+          const middleLineIndex = currentClef === "treble" ? 20 : 8;
+
+          ctx.beginPath();
+          if (avgIndex >= middleLineIndex) {
+            ctx.moveTo(centerX - 7, minNoteY);
+            ctx.lineTo(centerX - 7, maxNoteY + 40);
+          } else {
+            ctx.moveTo(centerX + 7, maxNoteY);
+            ctx.lineTo(centerX + 7, minNoteY - 40);
+          }
+          ctx.stroke();
+        });
+      }
+
+      function resolveNoteToKeyId(noteId) {
+        let letter = noteId.charAt(0);
+        let octave = parseInt(noteId.substring(1));
+        let keyData = keySigs[currentKeyId];
+
+        if (keyData.count === 0) return noteId;
+
+        if (
+          keyData.type === "sharp" &&
+          keyData.labels.slice(0, keyData.count).includes(letter)
+        ) {
+          if (letter === "B") return "C" + (octave + 1);
+          if (letter === "E") return "F" + octave;
+          return letter + "#" + octave;
+        }
+        if (
+          keyData.type === "flat" &&
+          keyData.labels.slice(0, keyData.count).includes(letter)
+        ) {
+          if (letter === "C") return "B" + (octave - 1);
+          if (letter === "F") return "E" + octave;
+          const flatMap = { B: "A#", E: "D#", A: "G#", D: "C#", G: "F#" };
+          return flatMap[letter] + octave;
+        }
+        return noteId;
+      }
+
+      function nextNote() {
+        currentlyPressedIds.clear();
+        document
+          .querySelectorAll(".key")
+          .forEach((el) => el.classList.remove("correct-pressed"));
+
+        let pool = [];
+        const requiredSpan = (chordNotesCount - 1) * 2;
+        const maxRootIdx = currentMaxIdx - requiredSpan;
+
+        activeNotesRange.forEach((idx) => {
+          if (idx <= maxRootIdx) {
+            let weight = 1 + (errorCounts[idx] || 0) * 2;
+            for (let i = 0; i < weight; i++) pool.push(idx);
+          }
+        });
+
+        let rootIdx = pool[Math.floor(Math.random() * pool.length)];
+        currentTargetIndices = [rootIdx];
+
+        let nextIdx = rootIdx;
+        for (let i = 1; i < chordNotesCount; i++) {
+          nextIdx += 2;
+          currentTargetIndices.push(nextIdx);
+        }
+
+        drawStaff(gameCtx, gameCanvas.width, gameCanvas.height, [
+          currentTargetIndices,
+        ]);
+        noteStartTime = performance.now();
+      }
+
+      function checkNote(pressedId) {
+        if (currentTargetIndices.length === 0) return;
+
+        const targetIds = currentTargetIndices.map((idx) =>
+          resolveNoteToKeyId(whiteNotes[idx].id),
+        );
+        const rootIndex = currentTargetIndices[0];
+
+        if (currentlyPressedIds.has(pressedId)) {
+          currentlyPressedIds.delete(pressedId);
+          document
+            .getElementById(`key-${pressedId}`)
+            .classList.remove("correct-pressed");
+          return;
+        }
+
+        if (targetIds.includes(pressedId)) {
+          currentlyPressedIds.add(pressedId);
+          document
+            .getElementById(`key-${pressedId}`)
+            .classList.add("correct-pressed");
+
+          if (currentlyPressedIds.size === targetIds.length) {
+            let elapsed = performance.now() - noteStartTime;
+            score += 1;
+            combo += 1;
+
+            if (elapsed > 3000) {
+              errorCounts[rootIndex] = (errorCounts[rootIndex] || 0) + 1;
+              showFeedback("正解！(少し遅いかも？)", "var(--slow-color)");
+            } else {
+              if (errorCounts[rootIndex] > 0) errorCounts[rootIndex]--;
+              showFeedback("正解！", "var(--correct-color)");
+            }
+
+            updateScoreUI();
+            currentTargetIndices = [];
+            setTimeout(nextNote, 300);
+          }
+        } else {
+          combo = 0;
+          showFeedback("ミス！", "var(--wrong-color)");
+          errorCounts[rootIndex] = (errorCounts[rootIndex] || 0) + 2;
+          updateScoreUI();
+
+          currentlyPressedIds.clear();
+          document
+            .querySelectorAll(".key")
+            .forEach((el) => el.classList.remove("correct-pressed"));
+        }
+      }
+
+      function showFeedback(text, color) {
+        feedbackEl.innerText = text;
+        feedbackEl.style.color = color;
+      }
+
+      function updateScoreUI() {
+        document.getElementById("score").innerText = score;
+        document.getElementById("combo").innerText = combo;
+      }
+
+      init();
+    </script>
+  </body>
+</html>
